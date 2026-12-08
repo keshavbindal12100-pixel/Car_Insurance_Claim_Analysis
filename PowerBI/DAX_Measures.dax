@@ -1,0 +1,109 @@
+// ============================================================================
+// Athenura Insurance Claims Analytics - Phase 2
+// File: DAX_Measures.dax
+// Purpose: Complete PRD KPI & Analytics Measures for Power BI
+// Note: Measures marked "(Synthetic)" read from synthetic_claim_status_supplement.
+//       Authentic source metrics read from vehicle_claims_cleaned.
+// ============================================================================
+
+// --- 1. CORE VOLUME & STATUS MEASURES ---
+Total Claims =
+COUNTROWS(vehicle_claims_cleaned)
+
+Approved Claims (Synthetic) =
+CALCULATE(
+    COUNTROWS(synthetic_claim_status_supplement),
+    synthetic_claim_status_supplement[synthetic_claim_status] = "Approved"
+)
+
+Rejected Claims (Synthetic) =
+CALCULATE(
+    COUNTROWS(synthetic_claim_status_supplement),
+    synthetic_claim_status_supplement[synthetic_claim_status] = "Rejected"
+)
+
+Pending Claims (Synthetic) =
+CALCULATE(
+    COUNTROWS(synthetic_claim_status_supplement),
+    synthetic_claim_status_supplement[synthetic_claim_status] = "Pending"
+)
+
+Decided Claims (Synthetic) =
+[Approved Claims (Synthetic)] + [Rejected Claims (Synthetic)]
+
+// PRD KPI: Approved / All Decided Claims * 100 (Pending excluded)
+Claim Approval Rate % (Synthetic) =
+DIVIDE([Approved Claims (Synthetic)], [Decided Claims (Synthetic)], 0)
+
+// PRD KPI: Rejected / All Decided Claims * 100 (Pending excluded)
+Claim Rejection Rate % (Synthetic) =
+DIVIDE([Rejected Claims (Synthetic)], [Decided Claims (Synthetic)], 0)
+
+
+// --- 2. CLAIM AMOUNT MEASURES (Requested vs. Synthetic Paid Kept Separate) ---
+Total Claim Amount (Requested) =
+SUM(vehicle_claims_cleaned[claim_amount])
+
+Average Claim Amount (Requested) =
+AVERAGE(vehicle_claims_cleaned[claim_amount])
+
+Median Claim Amount (Requested) =
+MEDIAN(vehicle_claims_cleaned[claim_amount])
+
+Max Claim Amount (Requested) =
+MAX(vehicle_claims_cleaned[claim_amount])
+
+Total Paid Amount (Synthetic) =
+SUM(synthetic_claim_status_supplement[synthetic_approved_amount])
+
+Average Paid Amount (Synthetic) =
+AVERAGE(synthetic_claim_status_supplement[synthetic_approved_amount])
+
+
+// --- 3. PROCESSING TIME MEASURES ---
+Average Processing Time (Days) =
+AVERAGE(vehicle_claims_cleaned[processing_days])
+
+Delayed Claims (>7 Days) =
+CALCULATE(
+    COUNTROWS(vehicle_claims_cleaned),
+    vehicle_claims_cleaned[delayed_flag] = 1
+)
+
+Delayed Claims % =
+DIVIDE([Delayed Claims (>7 Days)], [Total Claims], 0)
+
+
+// --- 4. ANOMALY & REVIEW MEASURES (Review Flags Only - Not Fraud) ---
+IQR Outlier Claims =
+CALCULATE(
+    COUNTROWS(vehicle_claims_cleaned),
+    vehicle_claims_cleaned[is_outlier_iqr] = 1
+)
+
+Anomaly Percentage % (IQR) =
+DIVIDE([IQR Outlier Claims], [Total Claims], 0)
+
+High Z-Score Claims (z > 3) =
+CALCULATE(
+    COUNTROWS(vehicle_claims_cleaned),
+    vehicle_claims_cleaned[zscore_amount] > 3
+)
+
+Extreme Repair Hours Claims (>1000h) =
+CALCULATE(
+    COUNTROWS(vehicle_claims_cleaned),
+    vehicle_claims_cleaned[is_extreme_repair_hours] = 1
+)
+
+Historical Label=1 Claims =
+CALCULATE(
+    COUNTROWS(vehicle_claims_cleaned),
+    vehicle_claims_cleaned[Label] = 1
+)
+
+Anomaly Loss Exposure (IQR) =
+CALCULATE(
+    [Total Claim Amount (Requested)],
+    vehicle_claims_cleaned[is_outlier_iqr] = 1
+)
